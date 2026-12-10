@@ -109,6 +109,38 @@ export class SiteNotFoundError extends AppError {
   }
 }
 
+/** Sites are immutable: an address can be published once. */
+export class AddressTakenError extends AppError {
+  constructor(address: string) {
+    super(
+      HttpStatus.CONFLICT,
+      'ADDRESS_TAKEN',
+      `${address} is already published`,
+      { address },
+    );
+  }
+}
+
+export class EmptyAfterSanitizeError extends AppError {
+  constructor() {
+    super(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'EMPTY_AFTER_SANITIZE',
+      'Nothing visible is left once scripts and other disallowed content are removed',
+    );
+  }
+}
+
+export class HtmlTooLargeError extends AppError {
+  constructor(limit: number) {
+    super(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'HTML_TOO_LARGE',
+      `The page is longer than ${limit} characters once cleaned`,
+    );
+  }
+}
+
 export class DatabaseUnavailableError extends AppError {
   constructor() {
     super(

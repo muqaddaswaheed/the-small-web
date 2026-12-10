@@ -1,10 +1,11 @@
 export { SitesModule } from './sites.module.js';
 export {
   SitesRepository,
+  type NewSite,
   type SitePage,
   type SiteSummary,
 } from './sites.repository.js';
-export type { SiteResponse } from './dto/site.response.js';
+export type { SiteAuthor, SiteResponse } from './dto/site.response.js';
 export {
   MAX_SITE_HTML_LENGTH,
   MAX_SITE_TITLE_LENGTH,
