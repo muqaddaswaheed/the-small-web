@@ -78,13 +78,52 @@ function click(target: Element, init: MouseEventInit = {}, type = "click") {
 }
 
 describe("the bridge inside the frame", () => {
-  it("restores the scroll position on load, then reports ready", async () => {
-    const frame = openFrame("<p>Long page</p>", 480);
+  it("settles at the bottom of a page now shorter than where it was left, once its height holds", async () => {
+    // jsdom lays nothing out: the page measures 0 high, so it cannot scroll at all.
+    const frame = openFrame("<p>Short page</p>", 480);
     await frame.loaded;
     expect(frame.scrollTo).toHaveBeenCalledWith(0, 480);
+    expect(frame.posted).toEqual([]); // not yet: the height may still change
+
+    await vi.waitFor(() => expect(frame.posted).toHaveLength(1));
     expect(frame.posted).toEqual([
       { message: { type: "ready", scrollY: 0, token: TOKEN }, targetOrigin: PARENT_ORIGIN },
     ]);
+    expect(frame.scrollTo).toHaveBeenCalledTimes(6);
+  });
+
+  it("is not fooled by a page that measures short for a moment after loading", async () => {
+    const dom = new JSDOM(
+      buildSrcDoc("<p>Long page</p>", {
+        nonce: "n0nce",
+        token: TOKEN,
+        parentOrigin: PARENT_ORIGIN,
+        restoreY: 124,
+      }),
+      {
+        runScripts: "dangerously",
+        beforeParse(window) {
+          const posted: unknown[] = [];
+          (window as unknown as { posted: unknown[] }).posted = posted;
+          window.postMessage = ((message: unknown) => posted.push(message)) as typeof window.postMessage;
+          // Seen in Chrome: at load the page measures exactly as high as the frame
+          // (685), so it cannot scroll; a moment later it is 809 high.
+          let height = 685;
+          let calls = 0;
+          Object.defineProperty(window, "innerHeight", { value: 685, configurable: true });
+          Object.defineProperty(window.Element.prototype, "scrollHeight", { get: () => height });
+          window.scrollTo = ((_x: number, y: number) => {
+            calls += 1;
+            if (calls >= 2) height = 809;
+            const scrollY = Math.min(y, Math.max(0, height - 685));
+            Object.defineProperty(window, "scrollY", { value: scrollY, configurable: true });
+          }) as typeof window.scrollTo;
+        },
+      },
+    );
+    const posted = (dom.window as unknown as { posted: Array<Record<string, unknown>> }).posted;
+    await vi.waitFor(() => expect(posted.some((m) => m.type === "ready")).toBe(true));
+    expect(posted).toEqual([{ type: "ready", scrollY: 124, token: TOKEN }]);
   });
 
   it("keeps restoring until the frame can scroll, then reports where it got to", async () => {

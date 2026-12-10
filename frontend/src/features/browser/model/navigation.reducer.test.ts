@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialBrowserState, navigationReducer } from "./navigation.reducer";
+import { initialBrowserState, navigationReducer, withCurrentScroll } from "./navigation.reducer";
 import {
   activeSession,
   backEntry,
@@ -249,5 +249,58 @@ describe("navigationReducer", () => {
     });
     expect(navigationReducer(loading, switchTo("ali")).pending).toBeNull();
     expect(navigationReducer(loading, switchTo("muqaddas"))).toBe(loading);
+  });
+});
+
+describe("after a reload", () => {
+  /** Muqaddas on B (left at 0), with A behind her stored without its copy, left at 300. */
+  const restored: BrowserState = {
+    ...muqaddas,
+    sessions: {
+      muqaddas: {
+        index: 1,
+        entries: [
+          { id: "a", page: { kind: "unloaded", address: "a.zz" }, scrollY: 300 },
+          { id: "b", page: site("b.zz"), scrollY: 0 },
+        ],
+      },
+    },
+  };
+
+  it("puts a fetched copy back into an unloaded page, keeping where it was left", () => {
+    const state = run(restored, back(), { type: "SNAPSHOT_LOADED", entryId: "a", page: site("a.zz") });
+    expect(currentEntry(state)).toEqual({ id: "a", page: site("a.zz"), scrollY: 300 });
+    expect(addresses(state)).toEqual(["a.zz", "b.zz"]);
+  });
+
+  it("only ever fills in an unloaded page", () => {
+    expect(
+      navigationReducer(restored, { type: "SNAPSHOT_LOADED", entryId: "b", page: site("other.zz") }),
+    ).toBe(restored);
+    expect(
+      navigationReducer(restored, { type: "SNAPSHOT_LOADED", entryId: "gone", page: site("a.zz") }),
+    ).toBe(restored);
+  });
+
+  it("forgets someone who no longer exists, and asks who is browsing if it was them", () => {
+    const both = navigationReducer(visit(restored, site("c.zz")), switchTo("ali"));
+    const withoutMuqaddas = navigationReducer(both, { type: "FORGET_PERSON", personId: "muqaddas" });
+    expect(Object.keys(withoutMuqaddas.sessions)).toEqual([]);
+    expect(withoutMuqaddas.activePersonId).toBe("ali");
+
+    const withoutAnyone = navigationReducer(restored, { type: "FORGET_PERSON", personId: "muqaddas" });
+    expect(withoutAnyone.activePersonId).toBeNull();
+    expect(withoutAnyone.sessions).toEqual({});
+    expect(navigationReducer(withoutAnyone, { type: "FORGET_PERSON", personId: "muqaddas" })).toBe(
+      withoutAnyone,
+    );
+  });
+
+  it("writes the live scroll into the page on screen, for saving", () => {
+    const saved = withCurrentScroll(restored, 512.4);
+    expect(currentEntry(saved)?.scrollY).toBe(512);
+    expect(backEntry(saved)?.scrollY).toBe(300);
+    expect(withCurrentScroll(saved, 512)).toBe(saved);
+    expect(withCurrentScroll(initialBrowserState, 99)).toBe(initialBrowserState);
   });
 });

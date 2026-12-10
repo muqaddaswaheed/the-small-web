@@ -7,8 +7,13 @@ import { LoadingBar } from "./LoadingBar";
 import { NavigationControls } from "./NavigationControls";
 import { PersonSwitcher } from "./PersonPicker";
 
+export interface BrowserChromeProps {
+  historyOpen: boolean;
+  onToggleHistory(): void;
+}
+
 /** The toolbar. Everything here is ours: no site can draw over it. */
-export function BrowserChrome() {
+export function BrowserChrome({ historyOpen, onToggleHistory }: BrowserChromeProps) {
   const state = useBrowserState();
   const entry = currentEntry(state);
 
@@ -18,6 +23,23 @@ export function BrowserChrome() {
         <NavigationControls />
         {/* Remounted per person, so a half-typed address never follows someone else. */}
         <AddressBar key={state.activePersonId} />
+        <button
+          type="button"
+          aria-expanded={historyOpen}
+          aria-controls={historyOpen ? "history-panel" : undefined}
+          onClick={onToggleHistory}
+          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${
+            historyOpen
+              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+              : "text-zinc-700 hover:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          }`}
+        >
+          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path strokeLinecap="round" d="M10 6v4l2.5 2.5" />
+          </svg>
+          History
+        </button>
         <PersonSwitcher />
       </div>
       {entry?.page.kind === "site" && (

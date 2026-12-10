@@ -12,7 +12,13 @@ export type Target = { kind: "site"; address: string };
  */
 export type Page =
   | { kind: "site"; address: string; site: Site }
-  | { kind: "nowhere"; address: string };
+  | { kind: "nowhere"; address: string }
+  /**
+   * A site page whose snapshot could not be kept across a reload (browser
+   * storage was full). It is fetched again when shown; sites never change,
+   * so it comes back the same.
+   */
+  | { kind: "unloaded"; address: string };
 
 /** One page in a person's Back/Forward stack, with the scroll it was left at. */
 export interface Entry {
@@ -58,5 +64,10 @@ export type NavigationAction =
   | { type: "NAVIGATE_FAIL"; requestId: string; message: string }
   | { type: "NAVIGATE_CANCEL" }
   | { type: "GO"; delta: -1 | 1; departingScrollY: number }
+  /** An unloaded entry's snapshot has been fetched again. */
+  | { type: "SNAPSHOT_LOADED"; entryId: string; page: Page }
+  /** A person who no longer exists (after a reload): their stack is dropped. */
+  | { type: "FORGET_PERSON"; personId: string }
+  | { type: "SHOW_ERROR"; message: string }
   | { type: "SHOW_NOTICE"; message: string }
   | { type: "DISMISS_MESSAGES" };

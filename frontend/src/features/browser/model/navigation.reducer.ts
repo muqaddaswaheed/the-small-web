@@ -34,6 +34,18 @@ function withDepartingScroll(session: Session, scrollY: number): Session {
   return { ...session, entries };
 }
 
+/**
+ * The state with the current page's live scroll position written into its
+ * entry: what to keep when the tab is reloaded or closed.
+ */
+export function withCurrentScroll(state: BrowserState, scrollY: number): BrowserState {
+  const personId = state.activePersonId;
+  if (personId === null) return state;
+  const session = sessionOf(state, personId);
+  const saved = withDepartingScroll(session, scrollY);
+  return saved === session ? state : { ...state, sessions: withSession(state, personId, saved) };
+}
+
 /** Two pages are "the same place" when they are at the same address. */
 function samePlace(a: Page, b: Page): boolean {
   return a.address === b.address;
@@ -139,6 +151,30 @@ export function navigationReducer(
         error: null,
       };
     }
+
+    case "SNAPSHOT_LOADED": {
+      const personId = state.activePersonId;
+      if (personId === null) return state;
+      const session = sessionOf(state, personId);
+      const at = session.entries.findIndex((entry) => entry.id === action.entryId);
+      if (at < 0 || session.entries[at].page.kind !== "unloaded") return state;
+      const entries = session.entries.slice();
+      entries[at] = { ...entries[at], page: action.page };
+      return { ...state, sessions: withSession(state, personId, { ...session, entries }) };
+    }
+
+    case "FORGET_PERSON": {
+      const active = state.activePersonId === action.personId;
+      if (!active && !(action.personId in state.sessions)) return state;
+      const sessions = { ...state.sessions };
+      delete sessions[action.personId];
+      return active
+        ? { ...state, sessions, activePersonId: null, pending: null, error: null }
+        : { ...state, sessions };
+    }
+
+    case "SHOW_ERROR":
+      return { ...state, error: action.message };
 
     case "SHOW_NOTICE":
       return { ...state, notice: action.message };

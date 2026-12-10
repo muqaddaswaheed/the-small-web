@@ -2,6 +2,8 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -13,6 +15,8 @@ import { createVisitRecorder } from "@/features/history/visit-recorder";
 import { parseAddress } from "@/lib/address";
 import { isAbortError } from "@/services/api-client";
 import { recordVisit } from "@/services/visits.service";
+import { useSessionPersistence } from "../hooks/useSessionPersistence";
+import { initialBrowserState } from "../model/navigation.reducer";
 import { createNavigationStore } from "../model/navigation.store";
 import {
   canGoBack,
@@ -21,6 +25,7 @@ import {
 } from "../model/navigation.selectors";
 import type { Via } from "../model/navigation.types";
 import { describeLoadError, loadPage } from "../model/page-loader";
+import { loadBrowserState } from "../model/persisted-state";
 import {
   BrowserActionsContext,
   BrowserStateContext,
@@ -33,14 +38,39 @@ function createId(): string {
 
 /**
  * Runs the browser: the pure navigation model plus its side effects (loading
- * pages, cancelling stale loads, recording visits in order, capturing scroll).
+ * pages, cancelling stale loads, recording visits in order, capturing scroll,
+ * and keeping every stack across a reload of the tab).
  */
 export function BrowserProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [store] = useState(() => createNavigationStore());
+  // The browser only ever renders in the page, so the saved stacks can be read at once.
+  const [store] = useState(() =>
+    createNavigationStore(loadBrowserState(window.sessionStorage) ?? initialBrowserState),
+  );
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const readScrollRef = useRef<(() => number) | null>(null);
   const loadingRef = useRef<AbortController | null>(null);
+  const [snapshotAttempt, setSnapshotAttempt] = useState(0);
+
+  const readScroll = useCallback(() => readScrollRef.current?.() ?? 0, []);
+  useSessionPersistence(store, readScroll);
+
+  // A page whose snapshot was not kept across the reload is fetched again when shown.
+  const shown = currentEntry(state);
+  const unloadedId = shown?.page.kind === "unloaded" ? shown.id : null;
+  const unloadedAddress = shown?.page.kind === "unloaded" ? shown.page.address : null;
+  useEffect(() => {
+    if (unloadedId === null || unloadedAddress === null) return;
+    const controller = new AbortController();
+    loadPage({ kind: "site", address: unloadedAddress }, controller.signal).then(
+      (page) => store.dispatch({ type: "SNAPSHOT_LOADED", entryId: unloadedId, page }),
+      (error: unknown) => {
+        if (controller.signal.aborted || isAbortError(error)) return;
+        store.dispatch({ type: "SHOW_ERROR", message: describeLoadError(error) });
+      },
+    );
+    return () => controller.abort();
+  }, [store, unloadedId, unloadedAddress, snapshotAttempt]);
 
   const actions = useMemo<BrowserActions>(() => {
     const record = createVisitRecorder({
@@ -53,8 +83,6 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
           message: "That visit couldn't be saved to history.",
         }),
     });
-
-    const readScroll = () => readScrollRef.current?.() ?? 0;
 
     const stopLoading = () => {
       loadingRef.current?.abort();
@@ -116,6 +144,10 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         stopLoading();
         store.dispatch({ type: "SWITCH_PERSON", personId, departingScrollY: readScroll() });
       },
+      forgetPerson(personId) {
+        if (store.getState().activePersonId === personId) stopLoading();
+        store.dispatch({ type: "FORGET_PERSON", personId });
+      },
       navigate,
       async followLink(href) {
         // A forged or odd href can at worst do what clicking a real link does.
@@ -130,6 +162,10 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         stopLoading();
         store.dispatch({ type: "NAVIGATE_CANCEL" });
       },
+      retrySnapshot() {
+        store.dispatch({ type: "DISMISS_MESSAGES" });
+        setSnapshotAttempt((attempt) => attempt + 1);
+      },
       dismissMessages() {
         store.dispatch({ type: "DISMISS_MESSAGES" });
       },
@@ -140,7 +176,7 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         };
       },
     };
-  }, [queryClient, store]);
+  }, [queryClient, store, readScroll]);
 
   return (
     <BrowserActionsContext value={actions}>

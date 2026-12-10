@@ -73,21 +73,33 @@ export function installBridge(win: Window, config: BridgeConfig): void {
     { passive: true },
   );
 
-  // The frame can finish loading before it has its final size (it runs in its
-  // own process), and a scroll made then is silently lost. So keep restoring
-  // for a moment, until the position holds, before reporting ready.
+  // The frame can finish loading before its size and layout are final (it runs
+  // in its own process): a scroll made then is lost, or cut short because the
+  // page briefly measures shorter than it is. So keep restoring until the
+  // position holds, at the place the page was left or, if the page really is
+  // shorter now, at its bottom once its height has stopped changing.
   const restoreRetryMs = 16;
   const restoreAttempts = 30;
+  const stableChecksForShorterPage = 5;
   win.addEventListener("load", function () {
     const target = config.restoreY;
     let attempt = 0;
+    let lastMaxY = -1;
+    let stableChecks = 0;
     function settle(): void {
       attempt += 1;
       if (target > 0) win.scrollTo(0, target);
       const maxY = Math.max(0, doc.documentElement.scrollHeight - win.innerHeight);
-      const reached =
-        target <= 0 || (win.innerHeight > 0 && win.scrollY >= Math.min(target, maxY) - 1);
-      if (reached || attempt >= restoreAttempts) {
+      stableChecks = maxY === lastMaxY ? stableChecks + 1 : 0;
+      lastMaxY = maxY;
+      const sized = win.innerHeight > 0;
+      const atTarget = sized && win.scrollY >= target - 1;
+      const atBottomOfShorterPage =
+        sized &&
+        maxY < target &&
+        win.scrollY >= maxY - 1 &&
+        stableChecks >= stableChecksForShorterPage;
+      if (target <= 0 || atTarget || atBottomOfShorterPage || attempt >= restoreAttempts) {
         send({ type: "ready", scrollY: win.scrollY });
       } else {
         win.setTimeout(settle, restoreRetryMs);

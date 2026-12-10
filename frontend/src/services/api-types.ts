@@ -40,6 +40,13 @@ export interface Visit {
   at: string;
 }
 
+/** One page of a person's history, newest first. */
+export interface VisitPage {
+  items: Visit[];
+  /** Pass back as `cursor` for the next (older) page; null on the last page. */
+  nextCursor: string | null;
+}
+
 export interface RecordVisitInput {
   address: string;
   via: VisitVia;
