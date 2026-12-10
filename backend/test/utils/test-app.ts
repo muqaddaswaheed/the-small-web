@@ -1,3 +1,4 @@
+import type { Type } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -13,11 +14,16 @@ function assertTestDatabase(name: string | undefined): void {
   }
 }
 
-/** Boots the real app (same global setup as main.ts) against the *_test database. */
-export async function createTestApp(): Promise<NestExpressApplication> {
+/**
+ * Boots the real app (same global setup as main.ts) against the *_test
+ * database, plus any extra modules a suite needs (such as the seed).
+ */
+export async function createTestApp(
+  extraModules: Type[] = [],
+): Promise<NestExpressApplication> {
   assertTestDatabase(process.env.MONGODB_DB_NAME);
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule],
+    imports: [AppModule, ...extraModules],
   }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
