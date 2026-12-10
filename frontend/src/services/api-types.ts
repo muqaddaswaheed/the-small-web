@@ -74,11 +74,27 @@ export interface RecordVisitInput {
   referrer: string | null;
 }
 
-/** Every API error has this body. */
+/** What `POST /sites` takes: an address, a page of HTML, and who is publishing it. */
+export interface PublishSiteInput {
+  address: string;
+  html: string;
+  authorId: string;
+}
+
+/** What `POST /sites` returns; the page itself is then loaded like any other. */
+export interface PublishedSite {
+  id: string;
+  address: string;
+  title: string;
+  author: SiteAuthor;
+  publishedAt: string;
+}
+
+/** Every API error has this body. Validation errors list each problem in `message`. */
 export interface ApiErrorBody {
   statusCode: number;
   error: string;
   code: string;
-  message: string;
+  message: string | string[];
   [detail: string]: unknown;
 }

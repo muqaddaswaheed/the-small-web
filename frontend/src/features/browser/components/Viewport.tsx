@@ -25,7 +25,7 @@ function pageTitle(page: Page): string {
 }
 
 /** Shows the current entry's snapshot: a site, Nowhere, search results, or the start page. */
-export function Viewport() {
+export function Viewport({ onPublishAt }: { onPublishAt?(address: string): void }) {
   const state = useBrowserState();
   const entry = currentEntry(state);
   const title = entry === null ? null : pageTitle(entry.page);
@@ -46,7 +46,7 @@ export function Viewport() {
       ) : entry.page.kind === "search" ? (
         <SearchPage key={entry.id} page={entry.page} scrollY={entry.scrollY} />
       ) : (
-        <NowherePage key={entry.id} address={entry.page.address} />
+        <NowherePage key={entry.id} address={entry.page.address} onPublishHere={onPublishAt} />
       )}
     </main>
   );

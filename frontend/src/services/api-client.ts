@@ -61,7 +61,10 @@ export async function apiRequest<T>(
 function isErrorBody(body: unknown): body is ApiErrorBody {
   if (typeof body !== "object" || body === null) return false;
   const { code, message } = body as Record<string, unknown>;
-  return typeof code === "string" && typeof message === "string";
+  const readable =
+    typeof message === "string" ||
+    (Array.isArray(message) && message.every((line) => typeof line === "string"));
+  return typeof code === "string" && readable;
 }
 
 async function toApiError(response: Response): Promise<ApiError> {
@@ -75,5 +78,7 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { statusCode, error, code, message, ...details } = body;
-  return new ApiError(response.status, code, message, details);
+  // Validation errors list every problem; one sentence each.
+  const text = Array.isArray(message) ? message.join(". ") : message;
+  return new ApiError(response.status, code, text, details);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
 import { SearchBox } from "@/features/search/components/SearchBox";
 import { useBrowserActions, useBrowserState } from "../hooks/useBrowser";
 import { currentEntry } from "../model/navigation.selectors";
@@ -11,10 +12,11 @@ import { PersonSwitcher } from "./PersonPicker";
 export interface BrowserChromeProps {
   historyOpen: boolean;
   onToggleHistory(): void;
+  onPublish(): void;
 }
 
 /** The toolbar. Everything here is ours: no site can draw over it. */
-export function BrowserChrome({ historyOpen, onToggleHistory }: BrowserChromeProps) {
+export function BrowserChrome({ historyOpen, onToggleHistory, onPublish }: BrowserChromeProps) {
   const state = useBrowserState();
   const { navigate } = useBrowserActions();
   const entry = currentEntry(state);
@@ -48,6 +50,9 @@ export function BrowserChrome({ historyOpen, onToggleHistory }: BrowserChromePro
           </svg>
           History
         </button>
+        <Button variant="secondary" className="h-9 rounded-full" onClick={onPublish} aria-haspopup="dialog">
+          Publish
+        </Button>
         <PersonSwitcher />
       </div>
       {entry?.page.kind === "site" && (
