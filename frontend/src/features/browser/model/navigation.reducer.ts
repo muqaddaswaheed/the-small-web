@@ -46,8 +46,11 @@ export function withCurrentScroll(state: BrowserState, scrollY: number): Browser
   return saved === session ? state : { ...state, sessions: withSession(state, personId, saved) };
 }
 
-/** Two pages are "the same place" when they are at the same address. */
+/** Two pages are "the same place" when they are at the same address, or are the same search. */
 function samePlace(a: Page, b: Page): boolean {
+  if (a.kind === "search" || b.kind === "search") {
+    return a.kind === "search" && b.kind === "search" && a.query === b.query;
+  }
   return a.address === b.address;
 }
 

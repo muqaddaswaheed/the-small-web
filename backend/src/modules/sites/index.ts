@@ -3,6 +3,7 @@ export {
   SitesRepository,
   type NewSite,
   type SitePage,
+  type SiteSearchHit,
   type SiteSummary,
 } from './sites.repository.js';
 export type { SiteAuthor, SiteResponse } from './dto/site.response.js';

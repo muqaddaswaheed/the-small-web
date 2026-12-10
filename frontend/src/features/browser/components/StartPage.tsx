@@ -20,8 +20,8 @@ export function StartPage() {
         </h1>
         <p className="mt-3 text-zinc-600 dark:text-zinc-400">
           Type an address in the bar above, such as{" "}
-          <span className="font-mono text-zinc-900 dark:text-zinc-100">saltmarsh.zz</span>, and
-          press Enter.
+          <span className="font-mono text-zinc-900 dark:text-zinc-100">saltmarsh.zz</span>, or
+          search for something a page says.
         </p>
         {activePersonId !== null && <RecentlyVisited personId={activePersonId} />}
       </div>

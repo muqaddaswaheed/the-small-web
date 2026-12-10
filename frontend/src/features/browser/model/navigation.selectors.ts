@@ -1,5 +1,15 @@
 import { EMPTY_SESSION, sessionOf } from "./navigation.reducer";
-import type { BrowserState, Entry, Session } from "./navigation.types";
+import type { BrowserState, Entry, Page, Session } from "./navigation.types";
+
+/** The address a page lives at, or `null` for search results. */
+export function pageAddress(page: Page): string | null {
+  return page.kind === "search" ? null : page.address;
+}
+
+/** A short name for a page, for tooltips: `saltmarsh.zz`, or `search for "tide"`. */
+export function pageLabel(page: Page): string {
+  return page.kind === "search" ? `search for "${page.query}"` : page.address;
+}
 
 export function activeSession(state: BrowserState): Session {
   return state.activePersonId === null

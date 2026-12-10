@@ -1,5 +1,6 @@
 import { isValidAddress } from "@/lib/address";
-import type { Site } from "@/services/api-types";
+import type { SearchResult, Site, TextRange } from "@/services/api-types";
+import { MAX_QUERY_LENGTH } from "@/services/search.service";
 import { initialBrowserState } from "./navigation.reducer";
 import type { BrowserState, Entry, Page, Session } from "./navigation.types";
 
@@ -17,7 +18,11 @@ interface Persisted {
   sessions: Record<string, Session>;
 }
 
-/** Without snapshots, site pages are stored as `unloaded` and fetched again when shown. */
+/**
+ * Without snapshots, site pages are stored as `unloaded` and fetched again when
+ * shown. Search results are small and are kept: searching again could give
+ * different results, and a page gone back to should be the page that was left.
+ */
 function withoutSnapshots(sessions: Record<string, Session>): Record<string, Session> {
   const result: Record<string, Session> = {};
   for (const [personId, session] of Object.entries(sessions)) {
@@ -92,7 +97,54 @@ function parseSite(value: unknown): Site | null {
   };
 }
 
+function parseRanges(value: unknown, length: number): TextRange[] | null {
+  if (!Array.isArray(value)) return null;
+  const ranges: TextRange[] = [];
+  for (const range of value) {
+    if (!Array.isArray(range) || range.length !== 2) return null;
+    const [start, end] = range as unknown[];
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
+    if ((start as number) < 0 || (start as number) >= (end as number) || (end as number) > length) {
+      return null;
+    }
+    ranges.push([start as number, end as number]);
+  }
+  return ranges;
+}
+
+function parseSearchResult(value: unknown): SearchResult | null {
+  if (!isObject(value) || !isObject(value.author)) return null;
+  const { address, title, snippet, score, author } = value;
+  if (!isString(address) || !isValidAddress(address)) return null;
+  if (!isString(title) || !isString(snippet) || !isString(author.id) || !isString(author.name)) {
+    return null;
+  }
+  if (typeof score !== "number" || !Number.isFinite(score)) return null;
+  const titleHighlights = parseRanges(value.titleHighlights, title.length);
+  const highlights = parseRanges(value.highlights, snippet.length);
+  if (titleHighlights === null || highlights === null) return null;
+  return {
+    address,
+    title,
+    titleHighlights,
+    author: { id: author.id, name: author.name },
+    snippet,
+    highlights,
+    score,
+  };
+}
+
+function parseSearchPage(value: Record<string, unknown>): Page | null {
+  const { query, results } = value;
+  if (!isString(query) || query.trim() === "" || query.length > MAX_QUERY_LENGTH) return null;
+  if (!Array.isArray(results)) return null;
+  const parsed = results.map(parseSearchResult);
+  if (parsed.some((result) => result === null)) return null;
+  return { kind: "search", query, results: parsed as SearchResult[] };
+}
+
 function parsePage(value: unknown): Page | null {
+  if (isObject(value) && value.kind === "search") return parseSearchPage(value);
   if (!isObject(value) || !isString(value.address) || !isValidAddress(value.address)) return null;
   const { address } = value;
   switch (value.kind) {

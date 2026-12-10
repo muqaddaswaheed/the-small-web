@@ -22,6 +22,7 @@ import {
   canGoBack,
   canGoForward,
   currentEntry,
+  pageAddress,
 } from "../model/navigation.selectors";
 import type { Via } from "../model/navigation.types";
 import { describeLoadError, loadPage } from "../model/page-loader";
@@ -89,10 +90,11 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
       loadingRef.current = null;
     };
 
-    /** Records the page now on screen as a visit. */
+    /** Records the page now on screen as a visit. Search results are not an address, so they are not visits. */
     const recordCurrent = (personId: string, via: Via, referrer: string | null) => {
       const entry = currentEntry(store.getState());
-      if (entry) void record(personId, { address: entry.page.address, via, referrer });
+      const address = entry ? pageAddress(entry.page) : null;
+      if (address !== null) void record(personId, { address, via, referrer });
     };
 
     const navigate: BrowserActions["navigate"] = async (target, via, referrer = null) => {
@@ -153,7 +155,8 @@ export function BrowserProvider({ children }: { children: ReactNode }) {
         // A forged or odd href can at worst do what clicking a real link does.
         const address = parseAddress(href);
         if (address === null) return;
-        const from = currentEntry(store.getState())?.page.address ?? null;
+        const entry = currentEntry(store.getState());
+        const from = entry ? pageAddress(entry.page) : null;
         await navigate({ kind: "site", address }, "link", from);
       },
       back: () => go(-1),

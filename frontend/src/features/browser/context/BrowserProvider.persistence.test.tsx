@@ -8,7 +8,7 @@ import { recordVisit } from "@/services/visits.service";
 import { Viewport } from "../components/Viewport";
 import { useForgetMissingPeople } from "../hooks/useForgetMissingPeople";
 import { initialBrowserState } from "../model/navigation.reducer";
-import { activeSession, currentEntry } from "../model/navigation.selectors";
+import { activeSession, currentEntry, pageLabel } from "../model/navigation.selectors";
 import type { BrowserState } from "../model/navigation.types";
 import { BROWSER_STATE_KEY, saveBrowserState } from "../model/persisted-state";
 import { renderBrowser, siteAt } from "../test-utils";
@@ -74,7 +74,7 @@ describe("BrowserProvider across a reload", () => {
     const { live } = renderBrowser();
     expect(live.state.activePersonId).toBe("muqaddas");
     expect(live.state.sessions.ali).toEqual(before.sessions.ali);
-    expect(activeSession(live.state).entries.map((entry) => entry.page.address)).toEqual([
+    expect(activeSession(live.state).entries.map((entry) => pageLabel(entry.page))).toEqual([
       "a.zz",
       "b.zz",
       "c.zz",

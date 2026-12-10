@@ -1,4 +1,5 @@
 import { ApiError, NETWORK_ERROR } from "@/services/api-client";
+import { searchSites } from "@/services/search.service";
 import { getSite } from "@/services/sites.service";
 import type { Page, Target } from "./navigation.types";
 
@@ -6,10 +7,11 @@ import type { Page, Target } from "./navigation.types";
  * Fetches what a target shows. Nothing living at an address is a page of its
  * own (Nowhere), not an error; an unreachable API is an error.
  */
-export async function loadPage(
-  target: Target,
-  signal: AbortSignal,
-): Promise<Page> {
+export async function loadPage(target: Target, signal: AbortSignal): Promise<Page> {
+  if (target.kind === "search") {
+    const { query, results } = await searchSites(target.query, signal);
+    return { kind: "search", query, results };
+  }
   try {
     const site = await getSite(target.address, signal);
     return { kind: "site", address: site.address, site };

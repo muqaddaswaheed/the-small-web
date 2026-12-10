@@ -47,6 +47,27 @@ export interface VisitPage {
   nextCursor: string | null;
 }
 
+/** A highlighted range of a plain-text string: [start, end) as JavaScript string indexes. */
+export type TextRange = [start: number, end: number];
+
+/** One site matching a search. Plain text only; highlights are ranges into it. */
+export interface SearchResult {
+  address: string;
+  title: string;
+  titleHighlights: TextRange[];
+  author: SiteAuthor;
+  snippet: string;
+  highlights: TextRange[];
+  score: number;
+}
+
+export interface SearchResponse {
+  /** The query as the API searched it (trimmed). */
+  query: string;
+  /** Best match first. */
+  results: SearchResult[];
+}
+
 export interface RecordVisitInput {
   address: string;
   via: VisitVia;

@@ -7,8 +7,9 @@ import {
   canGoForward,
   currentEntry,
   forwardEntry,
+  pageLabel,
 } from "./navigation.selectors";
-import type { BrowserState, NavigationAction, Page } from "./navigation.types";
+import type { BrowserState, Entry, NavigationAction, Page } from "./navigation.types";
 
 function site(address: string): Page {
   return {
@@ -29,6 +30,25 @@ function nowhere(address: string): Page {
   return { kind: "nowhere", address };
 }
 
+function search(query: string, ...addresses: string[]): Page {
+  return {
+    kind: "search",
+    query,
+    results: addresses.map((address) => ({
+      address,
+      title: address,
+      titleHighlights: [],
+      author: { id: "author", name: "Waniya" },
+      snippet: `Something about ${query}.`,
+      highlights: [],
+      score: 1,
+    })),
+  };
+}
+
+/** Where an entry is: its address, or `search for "…"`. */
+const where = (entry: Entry | null) => (entry === null ? null : pageLabel(entry.page));
+
 let counter = 0;
 
 function run(state: BrowserState, ...actions: NavigationAction[]): BrowserState {
@@ -43,8 +63,11 @@ function visit(state: BrowserState, page: Page, departingScrollY = 0): BrowserSt
     {
       type: "NAVIGATE_START",
       requestId,
-      target: { kind: "site", address: page.address },
-      via: "typed",
+      target:
+        page.kind === "search"
+          ? { kind: "search", query: page.query }
+          : { kind: "site", address: page.address },
+      via: page.kind === "search" ? "search" : "typed",
     },
     {
       type: "NAVIGATE_COMMIT",
@@ -57,7 +80,7 @@ function visit(state: BrowserState, page: Page, departingScrollY = 0): BrowserSt
 }
 
 function addresses(state: BrowserState): string[] {
-  return activeSession(state).entries.map((entry) => entry.page.address);
+  return activeSession(state).entries.map((entry) => pageLabel(entry.page));
 }
 
 const back = (departingScrollY = 0): NavigationAction => ({
@@ -100,13 +123,13 @@ describe("navigationReducer", () => {
       via: "link",
     });
     expect(loading.pending).toMatchObject({ requestId: "slow", via: "link" });
-    expect(currentEntry(loading)?.page.address).toBe("a.zz");
+    expect(where(currentEntry(loading))).toBe("a.zz");
   });
 
   it("shows a Nowhere page like any other page", () => {
     const state = visit(visit(muqaddas, site("a.zz")), nowhere("ghost.zz"));
     expect(currentEntry(state)?.page).toEqual(nowhere("ghost.zz"));
-    expect(backEntry(state)?.page.address).toBe("a.zz");
+    expect(where(backEntry(state))).toBe("a.zz");
   });
 
   it("ignores a response that arrives after a newer navigation started", () => {
@@ -143,7 +166,7 @@ describe("navigationReducer", () => {
       back(),
       { type: "NAVIGATE_COMMIT", requestId: "slow", entryId: "c", page: site("c.zz"), departingScrollY: 0 },
     );
-    expect(currentEntry(state)?.page.address).toBe("a.zz");
+    expect(where(currentEntry(state))).toBe("a.zz");
     expect(addresses(state)).toEqual(["a.zz", "b.zz"]);
   });
 
@@ -180,12 +203,12 @@ describe("navigationReducer", () => {
     }
 
     state = run(state, back(), back(), back());
-    expect(currentEntry(state)?.page.address).toBe("a.zz");
+    expect(where(currentEntry(state))).toBe("a.zz");
     expect(canGoBack(state)).toBe(false);
     expect(navigationReducer(state, back())).toBe(state);
 
     state = run(state, forward(), forward(), forward());
-    expect(currentEntry(state)?.page.address).toBe("d.zz");
+    expect(where(currentEntry(state))).toBe("d.zz");
     expect(canGoForward(state)).toBe(false);
     expect(navigationReducer(state, forward())).toBe(state);
   });
@@ -193,7 +216,7 @@ describe("navigationReducer", () => {
   it("loses the forward pages when a new page is visited after going back", () => {
     let state = visit(visit(visit(muqaddas, site("a.zz")), site("b.zz")), site("c.zz"));
     state = navigationReducer(state, back());
-    expect(forwardEntry(state)?.page.address).toBe("c.zz");
+    expect(where(forwardEntry(state))).toBe("c.zz");
 
     state = visit(state, site("e.zz"));
     expect(addresses(state)).toEqual(["a.zz", "b.zz", "e.zz"]);
@@ -233,8 +256,8 @@ describe("navigationReducer", () => {
     state = visit(state, site("x.zz"));
     state = navigationReducer(state, switchTo("muqaddas"));
     expect(currentEntry(state)).toMatchObject({ scrollY: 640 });
-    expect(currentEntry(state)?.page.address).toBe("b.zz");
-    expect(backEntry(state)?.page.address).toBe("a.zz");
+    expect(where(currentEntry(state))).toBe("b.zz");
+    expect(where(backEntry(state))).toBe("a.zz");
 
     state = navigationReducer(state, switchTo("ali"));
     expect(addresses(state)).toEqual(["x.zz"]);
@@ -249,6 +272,43 @@ describe("navigationReducer", () => {
     });
     expect(navigationReducer(loading, switchTo("ali")).pending).toBeNull();
     expect(navigationReducer(loading, switchTo("muqaddas"))).toBe(loading);
+  });
+});
+
+describe("search results in the stack", () => {
+  it("are a page like any other: opening a result stacks on top, Back returns to them as they were", () => {
+    let state = visit(muqaddas, site("a.zz"));
+    const results = search("tide", "saltmarsh.zz", "ferry.zz");
+    state = visit(state, results);
+    state = visit(state, site("ferry.zz"), 420); // left the results scrolled to 420
+    expect(addresses(state)).toEqual(["a.zz", 'search for "tide"', "ferry.zz"]);
+
+    state = navigationReducer(state, back());
+    expect(currentEntry(state)).toMatchObject({ page: results, scrollY: 420 });
+  });
+
+  it("replaces the results when the same search is run again, and stacks a different one", () => {
+    let state = visit(visit(muqaddas, search("tide", "a.zz")), search("tide", "a.zz", "b.zz"));
+    expect(addresses(state)).toEqual(['search for "tide"']);
+    expect(currentEntry(state)?.page).toEqual(search("tide", "a.zz", "b.zz"));
+
+    state = visit(state, search("lamp", "c.zz"));
+    expect(addresses(state)).toEqual(['search for "tide"', 'search for "lamp"']);
+  });
+
+  it("never treats a search as the same place as an address", () => {
+    const state = visit(visit(muqaddas, site("tide.zz")), search("tide.zz"));
+    expect(addresses(state)).toEqual(["tide.zz", 'search for "tide.zz"']);
+  });
+
+  it("loses the pages ahead when a result is opened after going back", () => {
+    let state = visit(visit(visit(muqaddas, search("tide", "a.zz", "b.zz")), site("a.zz")), site("x.zz"));
+    state = run(state, back(), back());
+    expect(where(currentEntry(state))).toBe('search for "tide"');
+
+    state = visit(state, site("b.zz"));
+    expect(addresses(state)).toEqual(['search for "tide"', "b.zz"]);
+    expect(canGoForward(state)).toBe(false);
   });
 });
 

@@ -28,7 +28,31 @@ const state: BrowserState = {
         { id: "e2", scrollY: 0, page: { kind: "nowhere", address: "foghorn.zz" } },
       ],
     },
-    ali: { index: -1, entries: [] },
+    ali: {
+      index: 0,
+      entries: [
+        {
+          id: "a1",
+          scrollY: 90,
+          page: {
+            kind: "search",
+            query: "lamp",
+            results: [
+              {
+                address: "moths.zz",
+                title: "Moth Night",
+                titleHighlights: [],
+                author: { id: "a", name: "Ayesha" },
+                snippet: "…under the lamp…",
+                highlights: [[11, 15]],
+                score: 1.1,
+              },
+            ],
+          },
+        },
+      ],
+    },
+    abdullah: { index: -1, entries: [] },
   },
   pending: { requestId: "r", target: { kind: "site", address: "ferry.zz" }, via: "typed" },
   error: "Couldn't reach the small web.",
@@ -65,7 +89,7 @@ describe("persisted browser state", () => {
   });
 
   it("keeps the stacks without the pages' HTML when storage is full", () => {
-    const storage = memoryStorage(600);
+    const storage = memoryStorage(1000);
     saveBrowserState(storage, state);
     const loaded = loadBrowserState(storage);
     expect(loaded?.sessions.muqaddas.entries.map((entry) => entry.page)).toEqual([
@@ -73,6 +97,8 @@ describe("persisted browser state", () => {
       { kind: "nowhere", address: "foghorn.zz" }, // a Nowhere page is kept as it was left
     ]);
     expect(loaded?.sessions.muqaddas.entries[0].scrollY).toBe(184);
+    // Search results are kept whole: searching again might find something else.
+    expect(loaded?.sessions.ali).toEqual(state.sessions.ali);
   });
 
   it("keeps nothing when even the smaller form does not fit", () => {
@@ -106,6 +132,14 @@ describe("persisted browser state", () => {
     expect(broken((c) => delete c.sessions.muqaddas.entries[0].page.site.html)).toBeNull();
     expect(broken((c) => (c.sessions.muqaddas.entries[1].scrollY = -5))).toBeNull();
     expect(broken((c) => (c.sessions.muqaddas.entries[1].id = ""))).toBeNull();
+    const result = (c: typeof valid) => c.sessions.ali.entries[0].page.results[0];
+    expect(broken((c) => (c.sessions.ali.entries[0].page.query = "  "))).toBeNull();
+    expect(broken((c) => (c.sessions.ali.entries[0].page.results = "lots"))).toBeNull();
+    expect(broken((c) => (result(c).address = "https://evil.example"))).toBeNull();
+    expect(broken((c) => (result(c).highlights = [[11, 99]]))).toBeNull();
+    expect(broken((c) => (result(c).highlights = [[4, 2]]))).toBeNull();
+    expect(broken((c) => (result(c).titleHighlights = "all"))).toBeNull();
+    expect(broken((c) => delete result(c).author.name)).toBeNull();
 
     const storage = memoryStorage();
     storage.setItem(BROWSER_STATE_KEY, "{not json");

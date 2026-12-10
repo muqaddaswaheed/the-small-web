@@ -1,6 +1,7 @@
 import { HealthModule } from './health/index.js';
 import { PeopleModule } from './people/index.js';
 import { PublishModule } from './publish/index.js';
+import { SearchModule } from './search/index.js';
 import { SitesModule } from './sites/index.js';
 import { VisitsModule } from './visits/index.js';
 
@@ -13,5 +14,6 @@ export const FEATURE_MODULES = [
   PeopleModule,
   SitesModule,
   VisitsModule,
+  SearchModule,
   PublishModule,
 ];

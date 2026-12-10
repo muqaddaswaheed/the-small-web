@@ -4,7 +4,8 @@ import { ApiError, NETWORK_ERROR } from "@/services/api-client";
 import type { Site, Visit } from "@/services/api-types";
 import { getSite } from "@/services/sites.service";
 import { recordVisit } from "@/services/visits.service";
-import { activeSession, currentEntry } from "../model/navigation.selectors";
+import { activeSession, currentEntry, pageLabel } from "../model/navigation.selectors";
+import type { Entry } from "../model/navigation.types";
 import { renderBrowser, siteAt } from "../test-utils";
 
 vi.mock("@/services/sites.service", () => ({ getSite: vi.fn() }));
@@ -34,7 +35,10 @@ function start() {
 }
 
 const addresses = (state: Parameters<typeof activeSession>[0]) =>
-  activeSession(state).entries.map((entry) => entry.page.address);
+  activeSession(state).entries.map((entry) => pageLabel(entry.page));
+
+/** Where an entry is: its address, or `search for "…"`. */
+const where = (entry: Entry | null) => (entry === null ? null : pageLabel(entry.page));
 
 describe("BrowserProvider", () => {
   it("records every arrival, with how it happened, in order", async () => {
@@ -86,13 +90,13 @@ describe("BrowserProvider", () => {
     act(() => {
       slow = live.actions.followLink("slow.zz");
     });
-    expect(live.state.pending?.target.address).toBe("slow.zz");
+    expect(live.state.pending?.target).toEqual({ kind: "site", address: "slow.zz" });
 
     act(() => live.actions.back());
     release?.(siteAt("slow.zz"));
     await act(() => slow!);
 
-    expect(currentEntry(live.state)?.page.address).toBe("a.zz");
+    expect(where(currentEntry(live.state))).toBe("a.zz");
     expect(addresses(live.state)).toEqual(["a.zz", "b.zz"]);
     expect(live.state.pending).toBeNull();
     await waitFor(() => expect(recordVisitMock).toHaveBeenCalledTimes(3));
@@ -121,7 +125,7 @@ describe("BrowserProvider", () => {
     await act(() => live.actions.navigate({ kind: "site", address: "a.zz" }, "typed"));
 
     await waitFor(() => expect(live.state.notice).toMatch(/couldn't be saved/));
-    expect(currentEntry(live.state)?.page.address).toBe("a.zz");
+    expect(where(currentEntry(live.state))).toBe("a.zz");
   });
 
   it("saves where the page was scrolled to when the person leaves it", async () => {

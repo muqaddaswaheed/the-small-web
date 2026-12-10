@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
+import { SearchResultsPage } from "@/features/search/components/SearchResultsPage";
 import { SiteFrame } from "../frame/SiteFrame";
 import { useBrowserActions, useBrowserState } from "../hooks/useBrowser";
 import { useScrollCapture } from "../hooks/useScrollCapture";
@@ -18,10 +19,12 @@ function pageTitle(page: Page): string {
       return "Nowhere";
     case "unloaded":
       return page.address;
+    case "search":
+      return `Search: ${page.query}`;
   }
 }
 
-/** Shows the current entry's snapshot: a site, Nowhere, or the start page. */
+/** Shows the current entry's snapshot: a site, Nowhere, search results, or the start page. */
 export function Viewport() {
   const state = useBrowserState();
   const entry = currentEntry(state);
@@ -40,6 +43,8 @@ export function Viewport() {
         <SitePage key={entry.id} page={entry.page} scrollY={entry.scrollY} />
       ) : entry.page.kind === "unloaded" ? (
         <RestoringPage key={entry.id} address={entry.page.address} scrollY={entry.scrollY} />
+      ) : entry.page.kind === "search" ? (
+        <SearchPage key={entry.id} page={entry.page} scrollY={entry.scrollY} />
       ) : (
         <NowherePage key={entry.id} address={entry.page.address} />
       )}
@@ -69,6 +74,32 @@ function SitePage({
         latestScrollY.current = y;
       }}
       onNavigate={(href) => void followLink(href)}
+    />
+  );
+}
+
+/** Search results from the entry's snapshot; opening one is a new navigation, recorded `via: search`. */
+function SearchPage({
+  page,
+  scrollY,
+}: {
+  page: Extract<Page, { kind: "search" }>;
+  scrollY: number;
+}) {
+  const { navigate } = useBrowserActions();
+  const latestScrollY = useRef(scrollY);
+  const readScrollY = useCallback(() => latestScrollY.current, []);
+  useScrollCapture(readScrollY);
+
+  return (
+    <SearchResultsPage
+      query={page.query}
+      results={page.results}
+      initialScrollY={scrollY}
+      onScroll={(y) => {
+        latestScrollY.current = y;
+      }}
+      onOpen={(address) => void navigate({ kind: "site", address }, "search")}
     />
   );
 }

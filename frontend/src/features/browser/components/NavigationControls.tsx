@@ -2,7 +2,7 @@
 
 import { IconButton } from "@/components/ui/IconButton";
 import { useBrowserActions, useBrowserState } from "../hooks/useBrowser";
-import { backEntry, forwardEntry } from "../model/navigation.selectors";
+import { backEntry, forwardEntry, pageLabel } from "../model/navigation.selectors";
 
 function Arrow({ direction }: { direction: "left" | "right" }) {
   return (
@@ -27,7 +27,7 @@ export function NavigationControls() {
     <div className="flex items-center gap-0.5">
       <IconButton
         label="Back"
-        title={backTo ? `Back to ${backTo.page.address}` : "Nothing to go back to"}
+        title={backTo ? `Back to ${pageLabel(backTo.page)}` : "Nothing to go back to"}
         disabled={!backTo}
         onClick={back}
       >
@@ -35,7 +35,7 @@ export function NavigationControls() {
       </IconButton>
       <IconButton
         label="Forward"
-        title={forwardTo ? `Forward to ${forwardTo.page.address}` : "Nothing to go forward to"}
+        title={forwardTo ? `Forward to ${pageLabel(forwardTo.page)}` : "Nothing to go forward to"}
         disabled={!forwardTo}
         onClick={forward}
       >

@@ -1,10 +1,10 @@
-import type { Site, VisitVia } from "@/services/api-types";
+import type { SearchResult, Site, VisitVia } from "@/services/api-types";
 
 /** How a page was arrived at; recorded with each visit. */
 export type Via = VisitVia;
 
-/** Where a navigation is headed. */
-export type Target = { kind: "site"; address: string };
+/** Where a navigation is headed: an address, or a search. */
+export type Target = { kind: "site"; address: string } | { kind: "search"; query: string };
 
 /**
  * What an entry shows. It is a snapshot: Back and Forward show it again as it
@@ -18,7 +18,13 @@ export type Page =
    * storage was full). It is fetched again when shown; sites never change,
    * so it comes back the same.
    */
-  | { kind: "unloaded"; address: string };
+  | { kind: "unloaded"; address: string }
+  /**
+   * Search results, kept as they were found: going back to them shows the
+   * same results in the same order, even if something has been published since.
+   * A search is not an address, so it is never recorded as a visit.
+   */
+  | { kind: "search"; query: string; results: SearchResult[] };
 
 /** One page in a person's Back/Forward stack, with the scroll it was left at. */
 export interface Entry {

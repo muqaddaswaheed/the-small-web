@@ -2,6 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Visit } from "@/services/api-types";
+import { searchSites } from "@/services/search.service";
 import { getSite } from "@/services/sites.service";
 import { recordVisit } from "@/services/visits.service";
 import { activeSession } from "../model/navigation.selectors";
@@ -10,8 +11,11 @@ import { AddressBar } from "./AddressBar";
 
 vi.mock("@/services/sites.service", () => ({ getSite: vi.fn() }));
 vi.mock("@/services/visits.service", () => ({ recordVisit: vi.fn() }));
+vi.mock("@/services/search.service", () => ({ searchSites: vi.fn(), MAX_QUERY_LENGTH: 100 }));
 
 beforeEach(() => {
+  vi.mocked(searchSites).mockReset();
+  vi.mocked(searchSites).mockImplementation(async (query) => ({ query, results: [] }));
   vi.mocked(getSite).mockReset();
   vi.mocked(getSite).mockImplementation(async (address) => siteAt(address));
   vi.mocked(recordVisit).mockResolvedValue({} as Visit);
@@ -36,6 +40,18 @@ describe("AddressBar", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(getSite).not.toHaveBeenCalled();
     expect(activeSession(live.state).entries).toEqual([]);
+  });
+
+  it("offers to search for what was typed instead, and only does so when asked", async () => {
+    const { user, input, live } = setup();
+    await user.type(input, "night ferry{Enter}");
+    expect(searchSites).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Search for it" }));
+    await waitFor(() => expect(activeSession(live.state).entries).toHaveLength(1));
+    expect(searchSites).toHaveBeenCalledWith("night ferry", expect.any(AbortSignal));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(input.value).toBe(""); // search results have no address
   });
 
   it("normalizes what was typed and goes there", async () => {

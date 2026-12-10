@@ -12,6 +12,12 @@ export type SitePage = Pick<
 /** Enough to label a visit: no HTML, no text. */
 export type SiteSummary = Pick<SiteRecord, '_id' | 'address' | 'title'>;
 
+/** A text-search match: the text is for building a snippet, never sent whole. */
+export type SiteSearchHit = Pick<
+  SiteRecord,
+  '_id' | 'address' | 'title' | 'bodyText' | 'authorId'
+> & { score: number };
+
 /** A site to insert; the author is given by id. */
 export type NewSite = Omit<Site, 'authorId'> & { authorId: string };
 
@@ -43,6 +49,26 @@ export class SitesRepository {
       .findOne({ address })
       .select({ address: 1, title: 1 })
       .lean<SiteSummary>()
+      .exec();
+  }
+
+  /**
+   * Sites whose title, address or text match, best first, through the
+   * `site_text` index. Ties are broken by address, so the order is stable.
+   */
+  textSearch(query: string, limit: number): Promise<SiteSearchHit[]> {
+    return this.sites
+      .find({ $text: { $search: query } })
+      .select({
+        score: { $meta: 'textScore' },
+        address: 1,
+        title: 1,
+        bodyText: 1,
+        authorId: 1,
+      })
+      .sort({ score: { $meta: 'textScore' }, address: 1 })
+      .limit(limit)
+      .lean<SiteSearchHit[]>()
       .exec();
   }
 

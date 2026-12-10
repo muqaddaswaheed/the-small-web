@@ -1,6 +1,7 @@
 "use client";
 
-import { useBrowserState } from "../hooks/useBrowser";
+import { SearchBox } from "@/features/search/components/SearchBox";
+import { useBrowserActions, useBrowserState } from "../hooks/useBrowser";
 import { currentEntry } from "../model/navigation.selectors";
 import { AddressBar } from "./AddressBar";
 import { LoadingBar } from "./LoadingBar";
@@ -15,6 +16,7 @@ export interface BrowserChromeProps {
 /** The toolbar. Everything here is ours: no site can draw over it. */
 export function BrowserChrome({ historyOpen, onToggleHistory }: BrowserChromeProps) {
   const state = useBrowserState();
+  const { navigate } = useBrowserActions();
   const entry = currentEntry(state);
 
   return (
@@ -23,6 +25,12 @@ export function BrowserChrome({ historyOpen, onToggleHistory }: BrowserChromePro
         <NavigationControls />
         {/* Remounted per person, so a half-typed address never follows someone else. */}
         <AddressBar key={state.activePersonId} />
+        {/* Remounted per page shown, so it always shows that page's search, if any. */}
+        <SearchBox
+          key={`${state.activePersonId}:${entry?.id ?? "start"}`}
+          initialQuery={entry?.page.kind === "search" ? entry.page.query : ""}
+          onSearch={(query) => void navigate({ kind: "search", query }, "search")}
+        />
         <button
           type="button"
           aria-expanded={historyOpen}
