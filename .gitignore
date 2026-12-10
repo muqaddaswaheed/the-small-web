@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment files: real values stay local, examples are committed
+.env
+.env.*
+!.env.example
+
+# Local scratch files
+/bin/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
