@@ -25,9 +25,21 @@ export async function createTestApp(): Promise<NestExpressApplication> {
   return app;
 }
 
-/** Drops the test database. Guarded so it can never touch a real one. */
-export async function resetDatabase(app: NestExpressApplication): Promise<void> {
+/**
+ * Empties every collection of the test database and makes sure each model's
+ * indexes exist (the unique ones are part of what the tests check). Clearing
+ * rather than dropping the database needs only read-write rights, which is
+ * all a typical Atlas user has. Guarded so it can never touch a real database.
+ */
+export async function resetDatabase(
+  app: NestExpressApplication,
+): Promise<void> {
   const connection = app.get<Connection>(getConnectionToken());
   assertTestDatabase(connection.db?.databaseName);
-  await connection.dropDatabase();
+  await Promise.all(
+    Object.values(connection.models).map(async (model) => {
+      await model.createIndexes();
+      await model.deleteMany({});
+    }),
+  );
 }
