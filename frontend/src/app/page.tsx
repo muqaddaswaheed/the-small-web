@@ -1,8 +1,15 @@
+import { Suspense } from "react";
+import { BrowserApp } from "@/features/browser/components/BrowserApp";
+import { BrowserShell } from "@/features/browser/components/BrowserShell";
+import { Providers } from "./providers";
+
+/** One route: the browser. Its "pages" are entries in each person's own stack, not routes. */
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-2 p-8">
-      <h1 className="text-2xl font-semibold">The Small Web</h1>
-      <p className="text-zinc-600">The browser arrives in Phase 4.</p>
-    </main>
+    <Suspense fallback={<BrowserShell />}>
+      <Providers>
+        <BrowserApp />
+      </Providers>
+    </Suspense>
   );
 }
