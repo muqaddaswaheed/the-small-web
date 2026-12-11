@@ -7,7 +7,7 @@ import { listPeople } from "@/services/people.service";
 import { publishSite } from "@/services/publish.service";
 import { getSite } from "@/services/sites.service";
 import { listVisits, recordVisit } from "@/services/visits.service";
-import { activeSession, currentEntry, pageLabel } from "../model/navigation.selectors";
+import { activeSession, canGoForward, currentEntry, pageLabel } from "../model/navigation.selectors";
 import { renderBrowser, siteAt } from "../test-utils";
 import { BrowserScreen } from "./BrowserApp";
 
@@ -114,5 +114,41 @@ describe("publishing from the browser", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(publishSite).not.toHaveBeenCalled();
     expect(addresses(browser.state)).toEqual(["saltmarsh.zz"]);
+  });
+});
+
+describe("jumping from history", () => {
+  it("goes to the row's address as a history visit, and the pages ahead are lost", async () => {
+    vi.mocked(listVisits).mockResolvedValue({
+      items: [
+        {
+          id: "v-1",
+          address: "lighthouse.zz",
+          title: "Keeper's Log",
+          found: true,
+          via: "typed",
+          referrer: null,
+          at: "2026-12-10T11:00:00.000Z",
+        },
+      ],
+      nextCursor: null,
+    });
+    const { live: browser, user } = await start();
+    await act(() => browser.actions.navigate({ kind: "site", address: "saltmarsh.zz" }, "typed"));
+    await act(() => browser.actions.navigate({ kind: "site", address: "foghorn.zz" }, "typed"));
+    act(() => browser.actions.back());
+    expect(canGoForward(browser.state)).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "History" }));
+    await user.click(await screen.findByTitle("Go to lighthouse.zz"));
+
+    await waitFor(() => expect(addresses(browser.state)).toEqual(["saltmarsh.zz", "lighthouse.zz"]));
+    expect(canGoForward(browser.state)).toBe(false);
+    await waitFor(() =>
+      expect(vi.mocked(recordVisit).mock.calls.at(-1)).toEqual([
+        "p-muqaddas",
+        { address: "lighthouse.zz", via: "history", referrer: null },
+      ]),
+    );
   });
 });
