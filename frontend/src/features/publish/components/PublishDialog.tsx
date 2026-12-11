@@ -17,14 +17,14 @@ export function PublishDialog({ onClose, ...form }: PublishDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
+  // No cleanup that closes it: close() fires `close`, which means "closed by the user"
+  // (onClose), and React runs cleanups that are not unmounts (Strict Mode, in development).
+  // Unmounting removes the element, and that takes it out of the modal layer by itself.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    return () => {
-      if (dialog.open) dialog.close();
-    };
   }, []);
 
   const close = () => dialogRef.current?.close();

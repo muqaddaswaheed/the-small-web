@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, NETWORK_ERROR } from "@/services/api-client";
 import type { Person, PublishedSite } from "@/services/api-types";
@@ -162,6 +163,25 @@ describe("PublishDialog", () => {
     expect(screen.getByText("100,001 / 100,000")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("That is more than 100,000 characters.");
     expect(field.submit.disabled).toBe(true);
+  });
+
+  it("stays open when React mounts it twice (Strict Mode, as in development)", () => {
+    const onClose = vi.fn();
+    render(
+      <StrictMode>
+        <QueryClientProvider client={new QueryClient()}>
+          <PublishDialog
+            initialAddress=""
+            people={people}
+            defaultAuthorId="p-muqaddas"
+            onClose={onClose}
+            onPublished={vi.fn()}
+          />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    expect(screen.getByRole("dialog", { name: "Publish a site" }).hasAttribute("open")).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("closes without publishing from Cancel or the close button", async () => {
